@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, CreditCard, Printer, RotateCcw, Smartphone } from "lucide-react";
+import { ArrowLeft, Ban, CreditCard, FileDown, Printer, RotateCcw, Smartphone } from "lucide-react";
 import { formatDateTime, formatMoney, formatQuantity } from "@sensei/shared";
 import { useCancelSale, usePaymentStatus, useReconcilePayment, useRefund, useSale } from "@/hooks/use-api";
 import { useSession } from "@/components/providers/session-provider";
@@ -130,6 +130,14 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
               <Printer className="size-4" aria-hidden />
               Receipt
             </Button>
+            {receipt ? (
+              <Button variant="outline" size="sm" asChild>
+                <a href={`/api/v1/sales/${sale.id}/receipt.pdf`} target="_blank" rel="noreferrer">
+                  <FileDown className="size-4" aria-hidden />
+                  A4 PDF
+                </a>
+              </Button>
+            ) : null}
             {can("sales.refund") && sale.status === "completed" ? (
               <Button variant="outline" size="sm" onClick={() => setRefundOpen(true)}>
                 <RotateCcw className="size-4" aria-hidden />

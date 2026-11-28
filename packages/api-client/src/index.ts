@@ -236,6 +236,10 @@ export function createApiClient(options: ApiClientOptions) {
       request<Paginated<Sale>>("GET", "/sales", undefined, { query }),
     sale: (id: string) =>
       request<{ sale: Sale; receipt: Receipt | null }>("GET", `/sales/${id}`),
+    /** Absolute URL of the printable A4 PDF receipt for this sale. */
+    receiptPdfUrl: (id: string) => `${baseUrl}/api/v1/sales/${id}/receipt.pdf`,
+    /** Absolute URL of the public verification page for a receipt code. */
+    verifyUrl: (code: string) => `${baseUrl}/verify/${encodeURIComponent(code)}`,
     heldSales: () => request<{ sales: Sale[] }>("GET", "/sales", undefined, { query: { status: "held" } }),
     checkout: (input: CheckoutInput & { idempotency_key: string }) =>
       request<CheckoutResult>("POST", "/sales/checkout", input),

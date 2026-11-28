@@ -40,8 +40,13 @@ Current result: **56 tests passing**.
 
 * `npx tsc --noEmit -p apps/web/tsconfig.json` → clean.
 * `npx next build apps/web` → all routes compile and are listed (app router pages,
-  ~20 `api/v1` groups, `verify/[code]`, `setup`, `manifest.webmanifest`,
-  `robots.txt`).
+  ~20 `api/v1` groups, `verify/[code]`, `sales/[id]/receipt.pdf`, `setup`,
+  `manifest.webmanifest`, `robots.txt`).
+* Live dev-server smoke test (no Supabase configured): `/login`, `/setup`,
+  `/manifest.webmanifest`, `/robots.txt`, `/verify/<code>` and `/icons/*` return 200;
+  `/dashboard` redirects to `/setup`; `POST /api/v1/auth/session` answers
+  `503 not_configured`; `GET /api/v1/verify/<code>` answers `503 not_configured`
+  instead of a generic 500.
 * Manual smoke test steps are listed in
   [DEPLOYMENT.md](./DEPLOYMENT.md#6-post-deploy-smoke-test).
 

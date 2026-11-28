@@ -56,6 +56,7 @@ Every response uses one envelope.
 | --- | --- | --- |
 | GET | `/sales` | Paginated sales (`status=held` for the hold list) |
 | GET | `/sales/{id}` | Sale, items, payments, receipt |
+| GET | `/sales/{id}/receipt.pdf` | A4 PDF receipt (server-rendered, QR/verify code, reprint count) |
 | POST | `/sales/checkout` | Idempotent checkout; server recomputes all money |
 | POST | `/sales/{id}/cancel` | Cancel with a reason; restocks; notifies owner |
 | POST | `/refunds` | Refund (manager+), linked to the original sale |
