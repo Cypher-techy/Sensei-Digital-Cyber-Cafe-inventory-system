@@ -1,0 +1,20 @@
+import { serviceSchema } from "@sensei/shared";
+import { requireSession } from "@/lib/auth/session";
+import { apiSuccess, handleApiError, readJson } from "@/lib/api/responses";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { supabase } = await requireSession(["owner", "admin", "manager"]);
+    const { id } = await context.params;
+    const input = serviceSchema.partial().parse(await readJson(request));
+
+    const { data, error } = await supabase.from("services").update(input).eq("id", id).select("*").single();
+    if (error) throw new Error(error.message);
+    return apiSuccess({ service: data });
+  } catch (error) {
+    return handleApiError(error, "service-update");
+  }
+}
