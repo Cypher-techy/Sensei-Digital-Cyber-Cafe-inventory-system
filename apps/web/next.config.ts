@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The hosted preview proxies the dev server through a sandbox domain, so Next's
+  // dev-origin check must accept it. Production builds ignore this setting.
+  allowedDevOrigins: ["*.e2b.app", "*.arena.dev", "localhost:3000"],
   poweredByHeader: false,
   transpilePackages: ["@sensei/shared", "@sensei/api-client"],
   experimental: {

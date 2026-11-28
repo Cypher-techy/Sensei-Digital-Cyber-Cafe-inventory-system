@@ -120,3 +120,103 @@ export function missingMpesaSettings(env: ServerEnv): string[] {
   ];
   return required.filter(([, value]) => !value).map(([key]) => key);
 }
+
+/**
+ * Readiness report for the setup screen.
+ *
+ * This is the one place that tells an operator *everything* that is missing, not just
+ * the two variables required to boot. Every entry is a variable name — never a value —
+ * so the report is safe to render on a public page and safe to paste into a bug report.
+ */
+export type ReadinessLevel = "required" | "recommended" | "optional";
+
+export interface ReadinessItem {
+  key: string;
+  label: string;
+  level: ReadinessLevel;
+  present: boolean;
+  /** Why it matters, in plain language for the shop owner / installer. */
+  detail: string;
+}
+
+export interface ReadinessReport {
+  ready: boolean;
+  items: ReadinessItem[];
+  missingRequired: string[];
+  missingRecommended: string[];
+}
+
+export function getReadinessReport(): ReadinessReport {
+  const has = (name: string) => Boolean(readPublic(name));
+
+  const items: ReadinessItem[] = [
+    {
+      key: "NEXT_PUBLIC_SUPABASE_URL",
+      label: "Supabase project URL",
+      level: "required",
+      present: has("NEXT_PUBLIC_SUPABASE_URL"),
+      detail: "Every screen reads and writes through this project.",
+    },
+    {
+      key: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      label: "Supabase anon key",
+      level: "required",
+      present: has("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+      detail: "Public client key. Row level security keeps it safe in the browser.",
+    },
+    {
+      key: "SUPABASE_SERVICE_ROLE_KEY",
+      label: "Supabase service-role key",
+      level: "required",
+      present: has("SUPABASE_SERVICE_ROLE_KEY"),
+      detail: "Server only. Needed by receipts, the M-Pesa callback and the notification worker.",
+    },
+    {
+      key: "NEXT_PUBLIC_SITE_URL",
+      label: "Canonical site URL",
+      level: "recommended",
+      present: has("NEXT_PUBLIC_SITE_URL"),
+      detail: "Used for the QR code on receipts and for password reset links.",
+    },
+    {
+      key: "CRON_SECRET",
+      label: "Cron secret",
+      level: "recommended",
+      present: has("CRON_SECRET"),
+      detail: "Protects the background jobs that expire held sales and send alerts.",
+    },
+    {
+      key: "MPESA_ENABLED",
+      label: "M-Pesa credentials",
+      level: "optional",
+      present: Boolean(
+        process.env.MPESA_ENABLED?.toLowerCase() === "true" &&
+          readPublic("MPESA_CONSUMER_KEY") &&
+          readPublic("MPESA_CONSUMER_SECRET") &&
+          readPublic("MPESA_SHORTCODE") &&
+          readPublic("MPESA_PASSKEY") &&
+          readPublic("MPESA_CALLBACK_URL")
+      ),
+      detail: "Only needed for Lipa na M-Pesa. The till runs on cash, card and credit without it.",
+    },
+    {
+      key: "EXPO_ACCESS_TOKEN",
+      label: "Expo push token",
+      level: "optional",
+      present: has("EXPO_ACCESS_TOKEN"),
+      detail: "Required for owner alerts to reach the Android app with enhanced push security.",
+    },
+  ];
+
+  const missingRequired = items.filter((item) => item.level === "required" && !item.present).map((item) => item.key);
+  const missingRecommended = items
+    .filter((item) => item.level === "recommended" && !item.present)
+    .map((item) => item.key);
+
+  return {
+    ready: missingRequired.length === 0,
+    items,
+    missingRequired,
+    missingRecommended,
+  };
+}
