@@ -1,0 +1,33 @@
+{
+  "name": "sensei-digital-cyber-cafe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sensei Digital Cyber Cafe — cyber cafe business management ecosystem (web, Android, Supabase backend)",
+  "workspaces": [
+    "apps/web",
+    "apps/mobile",
+    "packages/shared",
+    "packages/api-client"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @sensei/web",
+    "dev:mobile": "npm run start --workspace @sensei/mobile",
+    "build": "npm run build --workspace @sensei/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test:unit && npm run test:db",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:db": "node scripts/validate-migrations.mjs",
+    "db:validate": "node scripts/validate-migrations.mjs",
+    "db:test": "node scripts/test-database.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
