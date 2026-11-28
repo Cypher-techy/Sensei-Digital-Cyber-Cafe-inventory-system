@@ -43,7 +43,9 @@ Thumbs.db
 !.vscode/extensions.json
 
 # misc
-# NOTE: README.md is ignored upstream; docs/ holds the same content.
+# The upstream repository ignored README.md (it was auto-generated there). This
+# project keeps a real one, so the line is explicitly negated.
+!README.md
 *.pem
 .turbo/
 .vercel/
