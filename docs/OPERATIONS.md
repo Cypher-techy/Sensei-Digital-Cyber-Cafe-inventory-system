@@ -1,0 +1,101 @@
+# Day-to-day operations
+
+Written for the shop, not for programmers.
+
+## Opening the shop
+
+1. Web till → **Cash** → open a cash session with the float in the drawer.
+   (The till opens one automatically on the first cash sale if you forget, but
+   counting the float up front makes the evening reconciliation honest.)
+2. Check **Dashboard** → unconfirmed M-Pesa from yesterday should be zero. If not,
+   open **Payments** and reconcile.
+3. Check **Inventory → Low stock** for anything finishing today (toner, A4 reams,
+   laminating pouches).
+
+## Selling a product (till)
+
+1. **POS** → scan the barcode or tap the product.
+2. Adjust quantities; apply a discount only if your role allows the percentage.
+3. **Charge** → pick the method:
+   * **Cash** — enter what the customer handed over; change is calculated.
+   * **M-Pesa** — type the customer's number, confirm; the screen shows *Awaiting
+     M-Pesa* and the sale is **pending** until Daraja confirms. Do not ring it up
+     again. If the customer's phone shows the confirmation and the till still says
+     pending, use **Reconcile**.
+   * **Card / Bank** — record the reference from the slip or the bank SMS.
+   * **Credit** — only for a named customer with credit enabled; the balance is
+     tracked on their record.
+4. **Hold** instead of charging if the customer has gone to withdraw cash. Held sales
+   expire automatically (default 120 minutes) and their stock is released.
+
+## Selling a cyber service
+
+1. **Services → New job** (web) or the phone's **Jobs** tab to work the queue.
+2. Choose the service (printing, typing, scanning, lamination, binding, internet
+   browsing, repairs). Printing is priced per page × copies, with separate
+   colour/black-and-white rates and optional duplex.
+3. Print or browse, then advance the status: `received → in_progress → completed`.
+4. Payment is taken like any sale; the receipt shows the job number.
+
+## Stock
+
+* **Stock in** when a delivery arrives. If it came from a supplier, use
+  **Purchases → Receive goods** instead: stock only increases on goods receipt, and
+  the supplier balance moves too.
+* **Stock out** for damage, expiry or internal use — a reason is mandatory and lands
+  in the ledger with your name.
+* **Stock count** (web) at month end: enter counted quantities; differences post as
+  adjustments, and the person who counted is on the record.
+
+## Expenses
+
+1. Anyone who can spend records the expense with the receipt photo where possible.
+2. A manager approves it. On approval the books post automatically; until then it is
+   *pending* and not counted in the P&L.
+3. The owner sees each pending expense in the phone's **Approvals** tab.
+
+## Closing the shop
+
+1. **Cash → Close session**: enter the counted cash. The system shows expected cash
+   (float + cash sales − payouts) and the variance. Explain any difference in the
+   notes — that note is what the owner reads.
+2. Confirm no sale is left *held* with a customer still waiting.
+3. Confirm no M-Pesa payment is left *pending* from today. Anything pending is chased
+   tomorrow morning, not swept under the carpet.
+
+## Reports the owner actually uses
+
+| Question | Report |
+| --- | --- |
+| How much did we make today / this week? | Dashboard, or Sales summary |
+| Did the M-Pesa money actually arrive? | M-Pesa reconciliation |
+| What is selling, what is dead stock? | Product performance, Inventory status |
+| Who sold what? | Employee performance |
+| Can we afford the rent? | Profit summary + Expense breakdown |
+| Do the books balance? | Trial balance (must be zero) |
+
+Exports are available as PDF (A4) and Excel from each report; receipts print at 58 mm
+or 80 mm thermal, or A4 PDF.
+
+## Receipts and verification
+
+Every receipt carries a code. A customer can open
+`https://<domain>/verify/<code>` to confirm the totals and the business — with no
+personal details exposed. Reprints are counted, so a reprinted receipt still shows
+it was a reprint.
+
+## Alerts on the owner's phone
+
+Install the Android app, sign in as owner, allow notifications, then tap **Enable push
+alerts** in *More → Device*. Alerts arrive for: completed sales, confirmed M-Pesa,
+cash sales, cancelled sales, refunds, stock-outs, low stock, pending expenses, daily
+summary, and security events (role change, account suspension). Each category can be
+muted, and quiet hours silence non-critical alerts overnight.
+
+## Staff changes
+
+* New staff: owner → **Users → Invite**, then set their role. They start as
+  `employee` until you promote them.
+* Someone leaves: set the profile to `suspended` (or `deactivated`). Their phone stops
+  working within one request; nothing is deleted, so the audit trail survives.
+* Role changes and suspensions require a written reason and are permanently audited.
