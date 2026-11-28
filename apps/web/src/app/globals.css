@@ -193,6 +193,11 @@
     line-height: 1.35;
   }
 
+  /* POS grid: catalogue scrolls, cart stays pinned on desk-wide screens. */
+  .pos-pane {
+    min-height: 0;
+  }
+
   .receipt-80 {
     width: 80mm;
     font-family: var(--font-mono);
@@ -223,5 +228,19 @@
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   body { background: white !important; }
+
+  /* Only the receipt prints, at its true thermal width. */
+  .print-receipt .receipt-58 { width: 58mm; }
+  .print-receipt .receipt-80 { width: 80mm; }
+  .print-receipt {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: black;
+  }
+
   @page { margin: 4mm; }
+  @page receipt { size: 80mm auto; margin: 2mm; }
 }

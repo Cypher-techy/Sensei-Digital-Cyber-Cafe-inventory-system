@@ -216,6 +216,9 @@ export function useAdjustStock() {
 export type SaleRow = Sale & {
   customer?: { id: string; full_name: string; phone: string | null; customer_code: string } | null;
   cashier?: { id: string; full_name: string } | null;
+  workstation_session_id?: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
 };
 
 export function useSales(query: Query) {
