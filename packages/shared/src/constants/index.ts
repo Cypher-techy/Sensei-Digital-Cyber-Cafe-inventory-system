@@ -11,6 +11,14 @@ export const BUSINESS = {
   locale: "en-KE",
 } as const;
 
+/**
+ * Tax is switched off for this business (not VAT registered). Sales still carry a
+ * `tax_total` column, and it must always be zero — the database harness and the
+ * fixed-configuration SQL test both assert it.
+ */
+export const TAX_ENABLED = false;
+export const TAX_RATE = 0;
+
 export const ROLES = ["owner", "admin", "manager", "cashier", "employee"] as const;
 export type AppRole = (typeof ROLES)[number];
 

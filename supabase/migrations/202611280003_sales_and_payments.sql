@@ -343,6 +343,38 @@ create unique index if not exists uq_payment_callbacks_event
   on public.payment_callbacks (provider, event_type, checkout_request_id, result_code)
   where checkout_request_id is not null;
 create index if not exists idx_payment_callbacks_created on public.payment_callbacks (created_at desc);
+
+-- Raw provider payloads are evidence: the row is inserted once and after that only
+-- the processing columns may change. Rows are never deleted, so a disputed M-Pesa
+-- payment can still be explained months later.
+create or replace function public.guard_payment_callback()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'payment_callbacks rows are never deleted'
+      using errcode = 'restrict_violation';
+  end if;
+
+  if new.payload is distinct from old.payload
+     or new.checkout_request_id is distinct from old.checkout_request_id
+     or new.merchant_request_id is distinct from old.merchant_request_id
+     or new.provider <> old.provider
+     or new.created_at <> old.created_at then
+    raise exception 'payment_callbacks evidence fields are immutable (id %)', old.id
+      using errcode = 'restrict_violation';
+  end if;
+
+  return new;
+end
+$$;
+
+drop trigger if exists trg_payment_callbacks_guard on public.payment_callbacks;
+create trigger trg_payment_callbacks_guard
+  before update or delete on public.payment_callbacks
+  for each row execute function public.guard_payment_callback();
+
 create index if not exists idx_payment_callbacks_status on public.payment_callbacks (processing_status);
 
 comment on table public.payment_callbacks is

@@ -43,6 +43,7 @@ Thumbs.db
 !.vscode/extensions.json
 
 # misc
+# NOTE: README.md is ignored upstream; docs/ holds the same content.
 *.pem
 .turbo/
 .vercel/
