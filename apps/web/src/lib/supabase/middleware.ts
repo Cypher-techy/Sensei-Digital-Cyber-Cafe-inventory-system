@@ -17,6 +17,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // screen rather than crashing in middleware.
   if (!url || !anonKey) return response;
 
+  // The Expo app authenticates with a bearer token, so middleware must not
+  // redirect its API calls to the sign-in page.
+  const authorization = request.headers.get("authorization");
+  if (authorization && authorization.toLowerCase().startsWith("bearer ")) return response;
+
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {

@@ -326,7 +326,8 @@ export const jobStatusSchema = z.object({
 });
 
 export const jobQuerySchema = z.object({
-  status: z.enum([...JOB_STATUSES, "all"]).default("all"),
+  // "active" = anything not yet completed or cancelled (the shop floor view).
+  status: z.enum([...JOB_STATUSES, "all", "active"]).default("all"),
   assigned_to: optionalUuidSchema,
   search: z.string().trim().max(120).optional(),
   page: z.coerce.number().int().min(1).default(1),

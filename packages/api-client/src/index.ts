@@ -156,7 +156,22 @@ export function createApiClient(options: ApiClientOptions) {
     // ---------------------------------------------------------------------
     // Session and profile
     // ---------------------------------------------------------------------
-    me: () => request<{ profile: import("@sensei/shared").Profile; permissions: string[] }>("GET", "/me"),
+    me: () =>
+      request<{
+        profile: import("@sensei/shared").Profile;
+        permissions: string[];
+        mpesa_configured?: boolean;
+      }>("GET", "/me"),
+    /** Exchanges a refresh token for a fresh access token (Keystore-held). */
+    refreshSession: () =>
+      request<{
+        access_token: string;
+        refresh_token: string;
+        expires_at: number | null;
+        profile?: import("@sensei/shared").Profile;
+      }>("POST", "/auth/session/refresh"),
+    /** Revokes the bearer token server-side (used by the Expo app on sign out). */
+    logout: () => request<{ revoked: boolean }>("DELETE", "/auth/session"),
     updateProfile: (input: { full_name: string; phone?: string | null }) =>
       request<{ profile: import("@sensei/shared").Profile }>("PATCH", "/me", input),
     businessSettings: () => request<{ settings: BusinessSettings }>("GET", "/settings"),

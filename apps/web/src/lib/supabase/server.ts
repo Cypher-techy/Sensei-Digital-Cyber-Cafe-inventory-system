@@ -4,14 +4,41 @@
  * - createServerSupabaseClient(): user-scoped, cookie based, RLS enforced.
  * - createServiceRoleClient(): bypasses RLS, server only, never serialise it.
  */
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
 
+/**
+ * Server client for the current request.
+ *
+ * Two credential sources are supported on purpose:
+ *   * the session cookie (browser),
+ *   * an `Authorization: Bearer` access token (Expo/Android app).
+ * Both use the anon key, so RLS still governs every row.
+ */
 export async function createServerSupabaseClient(): Promise<SupabaseClient> {
   const env = getServerEnv();
   const cookieStore = await cookies();
+  const requestHeaders = await headers();
+  const authorization = requestHeaders.get("authorization");
+  const bearer = authorization && authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : null;
+
+  if (bearer) {
+    return createClient(env.supabaseUrl, env.supabaseAnonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+      global: {
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          "x-application-name": "sensei-mobile",
+        },
+      },
+    });
+  }
 
   return createServerClient(env.supabaseUrl, env.supabaseAnonKey, {
     cookies: {

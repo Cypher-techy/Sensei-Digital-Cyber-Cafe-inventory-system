@@ -12,6 +12,9 @@ import { apiCreated, apiSuccess, handleApiError, paginated, parsePagination, rea
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+/** Jobs that still need someone to do something. */
+const OPEN_JOB_STATUSES = ["received", "in_progress", "waiting"];
+
 export async function GET(request: Request) {
   try {
     const { supabase } = await requireSession();
@@ -33,7 +36,11 @@ export async function GET(request: Request) {
       )
       .order("created_at", { ascending: false });
 
-    if (query.status !== "all") builder = builder.eq("status", query.status);
+    if (query.status === "active") {
+      builder = builder.in("status", OPEN_JOB_STATUSES);
+    } else if (query.status !== "all") {
+      builder = builder.eq("status", query.status);
+    }
     if (query.assigned_to) builder = builder.eq("assigned_to", query.assigned_to);
     if (query.search) {
       const term = query.search.replace(/[%_,]/g, "");

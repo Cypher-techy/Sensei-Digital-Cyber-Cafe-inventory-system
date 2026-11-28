@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./constants": "./src/constants/index.ts",
     "./validation": "./src/validation/index.ts",
-    "./format": "./src/format/index.ts"
+    "./format": "./src/format/index.ts",
+    "./permissions": "./src/constants/permissions.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

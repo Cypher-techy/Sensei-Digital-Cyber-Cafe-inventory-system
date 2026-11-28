@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+build/
+*.jks
+*.keystore
+*.mobileprovision
+google-service-account.json
+.env.local
