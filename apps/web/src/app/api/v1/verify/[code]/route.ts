@@ -6,9 +6,10 @@
  * narrow: no phone numbers, no customer accounts, no payment references — only
  * enough for a customer or inspector to confirm the receipt is genuine.
  */
-import { apiSuccess, handleApiError } from "@/lib/api/responses";
+import { apiError, apiSuccess, handleApiError } from "@/lib/api/responses";
 import { enforceRateLimit, clientKey } from "@/lib/api/rate-limit";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { tryGetServerEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -23,6 +24,12 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
   try {
     const { code } = await context.params;
     enforceRateLimit(clientKey(request, "verify"), 60, 60_000);
+
+    // A deployment without Supabase cannot verify anything. Say so plainly instead of
+    // returning a 500 that looks like an invalid receipt.
+    if (!tryGetServerEnv().ok) {
+      return apiError(503, "not_configured", "Receipt verification is not available on this deployment yet.");
+    }
 
     if (!/^[A-Za-z0-9-]{6,40}$/.test(code)) {
       return apiSuccess({ valid: false, reason: "That verification code is not in a recognised format." });

@@ -98,6 +98,7 @@ export default function AppLayout() {
       <Tabs.Screen name="account" options={{ href: null }} />
       <Tabs.Screen name="approvals" options={{ href: null }} />
       <Tabs.Screen name="sales" options={{ href: null }} />
+      <Tabs.Screen name="jobs/new" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -217,6 +217,14 @@ export function useJobStatus() {
   });
 }
 
+export function useAssignedJobs() {
+  return useQuery({
+    queryKey: ["jobs", "mine"],
+    queryFn: () => api.jobs({ page_size: 50 }),
+    refetchInterval: 120_000,
+  });
+}
+
 export function useCreateJob() {
   const client = useQueryClient();
   return useMutation({

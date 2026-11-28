@@ -7,6 +7,7 @@
  */
 import * as React from "react";
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { JobStatus, ServiceJob } from "@sensei/shared";
 import { formatDateTime, formatMoney } from "@/lib/utils";
@@ -41,6 +42,7 @@ const NEXT_STATUS: Partial<Record<JobStatus, { next: JobStatus; label: string }>
 };
 
 export default function JobsScreen() {
+  const router = useRouter();
   const { user, can } = useAuth();
   const [tab, setTab] = React.useState<TabValue>("active");
 
@@ -144,15 +146,7 @@ export default function JobsScreen() {
       )}
 
       {can("jobs.write") ? (
-        <Pressable
-          style={styles.fab}
-          onPress={() =>
-            Alert.alert(
-              "Create a job on the web",
-              "New service jobs are created at the counter so the full price list and paper options are available. Open the web app on the till, or ask a manager."
-            )
-          }
-        >
+        <Pressable style={styles.fab} onPress={() => router.push("/jobs/new")} accessibilityLabel="New job">
           <Ionicons name="add" size={26} color={colors.inverse} />
         </Pressable>
       ) : null}
