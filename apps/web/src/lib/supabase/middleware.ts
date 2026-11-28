@@ -45,6 +45,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/verify") ||
+    pathname.startsWith("/api/v1/verify") ||
     pathname.startsWith("/api/v1/payments/callback") ||
     pathname.startsWith("/api/cron");
 
