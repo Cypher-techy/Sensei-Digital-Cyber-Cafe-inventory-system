@@ -432,14 +432,23 @@ create policy sales_employee_scope on public.sales
 -- -----------------------------------------------------------------------------
 -- 10. Storage buckets and object policies
 -- -----------------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values
-  ('product-images', 'product-images', true, 5242880, array['image/png', 'image/jpeg', 'image/webp']),
-  ('expense-receipts', 'expense-receipts', false, 10485760, array['image/png', 'image/jpeg', 'application/pdf']),
-  ('business-logos', 'business-logos', true, 2097152, array['image/png', 'image/jpeg', 'image/svg+xml']),
-  ('asset-documents', 'asset-documents', false, 10485760, array['image/png', 'image/jpeg', 'application/pdf']),
-  ('receipt-attachments', 'receipt-attachments', false, 10485760, array['application/pdf', 'image/png', 'image/jpeg'])
-on conflict (id) do nothing;
+-- Guarded: every Supabase project has storage.buckets, but the same SQL is also used to
+-- set a project up from a single pasted file, and one missing table there would abort the
+-- whole script and leave a half-applied schema.
+do $$
+begin
+  if exists (select 1 from pg_tables where schemaname = 'storage' and tablename = 'buckets') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values
+      ('product-images', 'product-images', true, 5242880, array['image/png', 'image/jpeg', 'image/webp']),
+      ('expense-receipts', 'expense-receipts', false, 10485760, array['image/png', 'image/jpeg', 'application/pdf']),
+      ('business-logos', 'business-logos', true, 2097152, array['image/png', 'image/jpeg', 'image/svg+xml']),
+      ('asset-documents', 'asset-documents', false, 10485760, array['image/png', 'image/jpeg', 'application/pdf']),
+      ('receipt-attachments', 'receipt-attachments', false, 10485760, array['application/pdf', 'image/png', 'image/jpeg'])
+    on conflict (id) do nothing;
+  end if;
+end
+$$;
 
 do $$
 begin

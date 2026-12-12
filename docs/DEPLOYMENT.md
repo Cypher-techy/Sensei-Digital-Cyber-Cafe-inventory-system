@@ -127,6 +127,42 @@ minutes, gives a finer retry cadence. It is optional.
 After the first deploy, open `https://<domain>/setup` — it lists any variable still
 missing and links back here.
 
+## 3b. Apply the schema (the step that cannot be skipped)
+
+The app stores everything in your Supabase project, and a new project has **no tables**.
+Until the schema is applied, signing up creates an auth user with nowhere to land and
+every screen reports that the database is not ready. `relation "public.profiles" does not
+exist` is this step being missed.
+
+Pick whichever suits you. Both apply the same SQL.
+
+### From the browser (no CLI, no database password)
+
+1. Supabase dashboard → **SQL Editor** → **New query**.
+2. Paste the whole of `supabase/schema.sql` (345 KB — open it by raw URL or from the repo)
+   and **Run**. It creates 53 tables, the functions, RLS and the reference data.
+3. Open the app and **register your account** at `/register` if you have not already.
+4. Back in the SQL Editor, paste `supabase/bootstrap-owner.sql` and **Run**. It promotes
+   the earliest account to owner and prints the resulting staff list.
+
+`supabase/schema.sql` is generated from the migrations (`npm run db:bundle`) and must not
+be edited by hand. It is idempotent — running it twice is harmless — and
+`npm run test:bundle` proves it applies to a project that has only what Supabase provides.
+
+### With the CLI
+
+```bash
+supabase link --project-ref <ref>
+supabase db push
+supabase db execute --file supabase/seed.sql
+```
+
+### Then
+
+Sign in as the owner. The dashboard should show zero sales, one owner and the cyber
+service catalogue from the seed. If it still reports a missing table, the SQL Editor run
+was rolled back — check the output panel for the statement that failed.
+
 ## 4. Daraja (M-Pesa) go-live checklist
 
 1. Sandbox first: set `MPESA_ENVIRONMENT=sandbox`, confirm an STK push reaches a test

@@ -80,6 +80,8 @@ Full setup, including Supabase, Daraja and Play Store steps:
 | `npm run typecheck` (web, shared, api-client, mobile) | clean |
 | `npx next build` | succeeds — 31 pages, ~20 API groups |
 | `npm run db:validate` | 15 migrations + 2 SQL contract suites pass |
+| `npm run db:bundle` | Regenerates `supabase/schema.sql` (one-file browser setup) |
+| `npm run test:bundle` | Proves that bundle sets up a bare Supabase project |
 | `npm run db:test` | **61 scenarios pass** |
 | `npm run test:unit` | **23 cases pass** |
 | `npx expo export --platform android` | Android bundle builds (~5.8 MB Hermes) |
