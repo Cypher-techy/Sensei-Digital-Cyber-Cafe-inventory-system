@@ -119,6 +119,30 @@ during trading, but a late M-Pesa confirmation for an expired sale is no longer
 expected by anyone watching the till — reconcile it from **Payments → Reconciliation**
 rather than assuming it failed.
 
+## "This email address has not been confirmed yet"
+
+New accounts must confirm their email before signing in. That is a good default — it stops
+a typo from becoming a login nobody controls — but it needs a decision from the owner,
+because only they can unblock someone.
+
+The app now has a **Resend confirmation** button directly on the sign-in error, and a
+second sign-up with the same address no longer dead-ends: it says the link is coming.
+
+When email is not arriving, in order of preference:
+
+1. **Check the address on the account.** Supabase → Authentication → Users. A typo cannot
+   be confirmed by anyone.
+2. **Confirm the account by hand**: in the same list, open the user and confirm their
+   email (or send the confirmation from there). Nothing in the shop is affected — the
+   profile already exists with `employee` access.
+3. **Switch confirmation off for this project** if staff sign up at the counter and email
+   delivery is unreliable: Supabase → Authentication → Providers → Email → *Confirm
+   email*. Accounts still start as `employee`; roles and activation are decided by the
+   owner in **Users**, so disabling confirmation does not grant anyone access to money.
+4. **Fix delivery**: Supabase's built-in mailer is rate limited and unsuitable for
+   production. Configure custom SMTP (Authentication → Emails) before relying on
+   emailed links for password resets.
+
 ## Staff changes
 
 * New staff: owner → **Users → Invite**, then set their role. They start as

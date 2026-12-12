@@ -10,12 +10,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const signUp = vi.fn();
+const resend = vi.fn();
 const signInWithPassword = vi.fn();
 const resetPasswordForEmail = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: async () => ({
-    auth: { signUp, signInWithPassword, resetPasswordForEmail },
+    auth: { signUp, signInWithPassword, resetPasswordForEmail, resend },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
   }),
 }));
@@ -74,13 +75,27 @@ describe("signUpAction on a misconfigured deployment", () => {
     expect(state.message).not.toContain("TypeError");
   });
 
-  it("keeps a duplicate-account message friendly", async () => {
+  it("treats an existing unconfirmed account as success, not an error", async () => {
+    // Supabase answers "User already registered" for an address that exists but was never
+    // confirmed, after re-sending the link. Leaving the person on a form with an error and
+    // no way forward is what produced the dead end this replaces.
     signUp.mockResolvedValue({ data: {}, error: { message: "User already registered", status: 422 } });
 
     const { signUpAction } = await import("@/lib/auth/actions");
     const state = await signUpAction({ ok: false }, formData(VALID));
 
-    expect(state.message).toContain("already exists");
+    expect(state.ok).toBe(true);
+    expect(state.message).toContain("Check your inbox");
+  });
+
+  it("tells a new account to expect a confirmation email", async () => {
+    signUp.mockResolvedValue({ data: { user: {}, session: null }, error: null });
+
+    const { signUpAction } = await import("@/lib/auth/actions");
+    const state = await signUpAction({ ok: false }, formData(VALID));
+
+    expect(state.ok).toBe(true);
+    expect(state.message).toContain("Check your inbox");
   });
 
   it("still reports validation problems as field errors", async () => {
@@ -120,5 +135,53 @@ describe("signInAction on a misconfigured deployment", () => {
     const state = await signInAction({ ok: false }, formData({ email: "jane@example.com", password: "Password123" }));
 
     expect(state.message).toMatch(/email and password combination/i);
+  });
+});
+
+describe("email confirmation", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ref.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+    resend.mockReset();
+  });
+
+  it("never discloses whether an address has an account", async () => {
+    const { resendConfirmationAction } = await import("@/lib/auth/actions");
+
+    resend.mockResolvedValue({ error: { message: "User not found", status: 404 } });
+    const missing = await resendConfirmationAction({ ok: false }, formData({ email: "nobody@example.com" }));
+
+    resend.mockResolvedValue({ error: null });
+    const present = await resendConfirmationAction({ ok: false }, formData({ email: "someone@example.com" }));
+
+    expect(missing.ok).toBe(true);
+    expect(present.ok).toBe(true);
+    expect(missing.message).toBe(present.message);
+    expect(missing.message).toContain("If that address has an unconfirmed account");
+  });
+
+  it("names the owner as the escape hatch when email does not arrive", async () => {
+    resend.mockResolvedValue({ error: null });
+    const { resendConfirmationAction } = await import("@/lib/auth/actions");
+    const state = await resendConfirmationAction({ ok: false }, formData({ email: "someone@example.com" }));
+
+    expect(state.message).toContain("ask the owner");
+  });
+
+  it("surfaces a configuration failure instead of pretending to send", async () => {
+    resend.mockResolvedValue({ error: { message: "Invalid path specified in request URL", code: "PGRST125" } });
+    const { resendConfirmationAction } = await import("@/lib/auth/actions");
+    const state = await resendConfirmationAction({ ok: false }, formData({ email: "someone@example.com" }));
+
+    expect(state.ok).toBe(false);
+    expect(state.message).toContain("NEXT_PUBLIC_SUPABASE_URL");
+  });
+
+  it("rejects a malformed address before calling Supabase", async () => {
+    const { resendConfirmationAction } = await import("@/lib/auth/actions");
+    const state = await resendConfirmationAction({ ok: false }, formData({ email: "not-an-email" }));
+
+    expect(state.ok).toBe(false);
+    expect(resend).not.toHaveBeenCalled();
   });
 });

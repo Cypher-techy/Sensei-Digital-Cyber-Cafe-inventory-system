@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
-import { signInAction, type AuthActionState } from "@/lib/auth/actions";
+import { AlertCircle, Eye, EyeOff, Loader2, LogIn, Mail } from "lucide-react";
+import { resendConfirmationAction, signInAction, type AuthActionState } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +13,15 @@ const initialState: AuthActionState = { ok: false };
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signInAction, initialState);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [emailValue, setEmailValue] = React.useState("");
 
   const emailError = state.fieldErrors?.email?.[0];
   const passwordError = state.fieldErrors?.password?.[0];
+
+  // "Email not confirmed" is the one failure with a self-service way out, so the form
+  // offers it in place instead of sending the person elsewhere to look for it.
+  const needsConfirmation = Boolean(state.message && /not been confirmed|not confirmed yet/i.test(state.message));
+  const [resend, resendAction, resending] = useActionState(resendConfirmationAction, initialState);
 
   return (
     <form action={action} className="space-y-4" noValidate>
@@ -31,6 +37,30 @@ export function LoginForm({ next }: { next: string }) {
         </div>
       ) : null}
 
+      {needsConfirmation ? (
+        <form action={resendAction} className="rounded-lg border border-border bg-muted/50 p-3">
+          <input type="hidden" name="email" value={emailValue} />
+          <p className="text-xs text-muted-foreground">
+            Confirmation email missing? We can send it again.
+          </p>
+          {resend.ok ? (
+            <p className="mt-2 text-xs text-success">{resend.message}</p>
+          ) : (
+            <Button type="submit" variant="outline" size="sm" className="mt-2 w-full" disabled={resending}>
+              {resending ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Mail className="size-3.5" aria-hidden />
+              )}
+              {resending ? "Sending…" : "Resend confirmation"}
+            </Button>
+          )}
+          {resend.ok ? null : resend.message ? (
+            <p className="mt-2 text-xs text-destructive">{resend.message}</p>
+          ) : null}
+        </form>
+      ) : null}
+
       <div className="space-y-1.5">
         <Label htmlFor="email">Email address</Label>
         <Input
@@ -42,6 +72,8 @@ export function LoginForm({ next }: { next: string }) {
           autoCapitalize="none"
           placeholder="you@senseidigital.co.ke"
           aria-invalid={Boolean(emailError)}
+          value={emailValue}
+          onChange={(event) => setEmailValue(event.target.value)}
           required
         />
         {emailError ? <p className="text-xs text-destructive">{emailError}</p> : null}
