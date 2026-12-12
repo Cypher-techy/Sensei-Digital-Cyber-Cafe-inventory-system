@@ -42,6 +42,27 @@ export default function SetupPage() {
         </Badge>
       </div>
 
+      {report.supabaseUrlProblem ? (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <div className="min-w-0">
+            <p className="font-medium">NEXT_PUBLIC_SUPABASE_URL needs a small correction</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {report.supabaseUrlProblem.hint}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              A path in that value makes every request fail with{" "}
+              <code className="rounded bg-muted px-1">Invalid path specified in request URL</code>{" "}
+              (PGRST125). Only the host is used, so the app keeps working — but fix it in your
+              environment settings and redeploy.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">Required</CardTitle>
