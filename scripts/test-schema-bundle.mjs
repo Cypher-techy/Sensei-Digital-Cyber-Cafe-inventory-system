@@ -144,6 +144,32 @@ if (applied) {
   if (reapplied) check("the bundle can be run twice", true);
 }
 
+// 6. Atomic apply ---------------------------------------------------------------
+// `scripts/windows/setup-database.cmd` runs psql with -1 and ON_ERROR_STOP, so the
+// bundle is one transaction. Prove that a late failure leaves nothing behind: an
+// operator whose connection drops mid-run must be able to retry, not debug a
+// half-built schema.
+{
+  const atomic = await PGlite.create();
+  await atomic.exec(SUPABASE_RUNTIME);
+  const broken = bundle.replace("-- supabase/seed.sql", "select * from table_that_is_not_here;\n-- supabase/seed.sql");
+
+  let failed = false;
+  try {
+    await atomic.exec(`begin;\n${broken}\ncommit;`);
+  } catch {
+    failed = true;
+    await atomic.exec("rollback;").catch(() => {});
+  }
+
+  const tables = await atomic.query(
+    "select count(*)::int as n from information_schema.tables where table_schema = 'public'"
+  );
+  check("a failing statement aborts the run", failed);
+  check(`a failed run leaves no tables behind (${tables.rows[0].n})`, tables.rows[0].n === 0);
+  await atomic.close();
+}
+
 await db.close();
 
 console.log("");

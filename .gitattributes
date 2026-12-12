@@ -1,0 +1,4 @@
+# Windows batch files must keep CRLF line endings: cmd.exe mishandles LF-only
+# scripts inside parenthesised blocks, and the error is invisible in review.
+*.cmd text eol=crlf
+*.bat text eol=crlf
