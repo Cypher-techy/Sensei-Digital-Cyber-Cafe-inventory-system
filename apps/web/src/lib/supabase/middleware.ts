@@ -6,12 +6,15 @@
  */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { normalizeSupabaseUrl } from "@sensei/shared";
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Normalise here too: middleware runs on the edge bundle and must not be the one
+  // place that still hands a `/rest/v1/` value to supabase-js.
+  const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.replace(/\s+/g, "");
 
   // Without configuration there is nothing to refresh; the app shows a setup
   // screen rather than crashing in middleware.
@@ -47,6 +50,9 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/register");
   const isPublicRoute =
     isAuthRoute ||
+    // The readiness screen must be reachable on a deployment that cannot sign anyone
+    // in — it is where the operator is told which variables are wrong.
+    pathname.startsWith("/setup") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/verify") ||

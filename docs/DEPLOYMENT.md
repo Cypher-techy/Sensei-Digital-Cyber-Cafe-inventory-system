@@ -30,7 +30,7 @@ Required:
 
 | Name | Value |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | project URL |
+| `NEXT_PUBLIC_SUPABASE_URL` | project URL — `https://<ref>.supabase.co`, **not** the `/rest/v1/` Data API address |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | service role key (server only — never prefixed `NEXT_PUBLIC_`) |
 | `NEXT_PUBLIC_SITE_URL` | `https://<your-domain>` |
@@ -56,6 +56,19 @@ M-Pesa (only when the owner has a Daraja account):
 | `MPESA_CALLBACK_URL` | `https://<domain>/api/v1/payments/callback?token=<MPESA_CALLBACK_SECRET>` |
 
 `.env.example` is the copy-paste template.
+
+### "Invalid path specified in request URL"
+
+Every Supabase request fails with this message (PGRST125) when
+`NEXT_PUBLIC_SUPABASE_URL` carries a path — usually `/rest/v1/`, which is the address
+the Supabase dashboard shows under *Data API*. The client appends `/rest/v1` and
+`/auth/v1` itself, so the request goes to `/rest/v1/rest/v1/…`, which is not a route.
+
+The app now reduces that value to its host (`https://<ref>.supabase.co`), so a pasted
+path no longer breaks anything, and `/setup` shows a correction notice. Still fix the
+variable: paste *Project Settings → API → Project URL*. A pasted *dashboard* link
+(`supabase.com/dashboard/…`) cannot be rescued and is reported as blocking instead.
+
 
 ## 3. Deploy the web app
 

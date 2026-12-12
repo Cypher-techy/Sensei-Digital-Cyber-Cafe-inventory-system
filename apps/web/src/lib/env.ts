@@ -3,16 +3,32 @@
  *
  * Public values may be shipped to the browser; everything else is server-only.
  * Nothing here ever logs or returns a secret value.
+ *
+ * The Supabase URL is normalised to its origin before anyone uses it: the dashboard
+ * displays the Data API address (`…/rest/v1/`), and `supabase-js` appends its own
+ * `/rest/v1` and `/auth/v1` paths, so a pasted path produced
+ * "Invalid path specified in request URL" (PGRST125) on every request.
  */
+import {
+  describeSupabaseUrlProblem,
+  normalizeSupabaseUrl,
+  supabaseUrlHint,
+} from "@sensei/shared";
 
 function readPublic(name: string): string | undefined {
   const value = process.env[name];
   return value && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+/** Key values are long base64/URL-safe strings; stray whitespace from a paste is common. */
+function readKey(name: string): string | undefined {
+  const value = readPublic(name);
+  return value ? value.replace(/\s+/g, "") : undefined;
+}
+
 export const publicEnv = {
-  supabaseUrl: readPublic("NEXT_PUBLIC_SUPABASE_URL"),
-  supabaseAnonKey: readPublic("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+  supabaseUrl: normalizeSupabaseUrl(readPublic("NEXT_PUBLIC_SUPABASE_URL")),
+  supabaseAnonKey: readKey("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
   appName: readPublic("NEXT_PUBLIC_APP_NAME") ?? "Sensei Digital Cyber Cafe",
   siteUrl: readPublic("NEXT_PUBLIC_SITE_URL"),
 };
@@ -50,10 +66,22 @@ export class ConfigurationError extends Error {
 
 /** Reads and validates the server environment. Throws on missing required values. */
 export function getServerEnv(): ServerEnv {
-  const supabaseUrl = readPublic("NEXT_PUBLIC_SUPABASE_URL");
-  const supabaseAnonKey = readPublic("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  const rawUrl = readPublic("NEXT_PUBLIC_SUPABASE_URL");
+  const problem = describeSupabaseUrlProblem(rawUrl);
 
-  if (!supabaseUrl) throw new ConfigurationError("NEXT_PUBLIC_SUPABASE_URL is not set");
+  // A path is harmless: it is stripped. A dashboard link or garbage is not usable, and
+  // silently treating it as an API base would fail later with a misleading error.
+  const unusable = problem === "not_a_url" || problem === "wrong_host";
+  const supabaseUrl = unusable ? undefined : normalizeSupabaseUrl(rawUrl);
+  const supabaseAnonKey = readKey("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+
+  if (!supabaseUrl) {
+    throw new ConfigurationError(
+      problem
+        ? `NEXT_PUBLIC_SUPABASE_URL is not usable. ${supabaseUrlHint(problem)}`
+        : "NEXT_PUBLIC_SUPABASE_URL is not set"
+    );
+  }
   if (!supabaseAnonKey) throw new ConfigurationError("NEXT_PUBLIC_SUPABASE_ANON_KEY is not set");
 
   const transactionType =
@@ -64,7 +92,7 @@ export function getServerEnv(): ServerEnv {
   return {
     supabaseUrl,
     supabaseAnonKey,
-    supabaseServiceRoleKey: readPublic("SUPABASE_SERVICE_ROLE_KEY"),
+    supabaseServiceRoleKey: readKey("SUPABASE_SERVICE_ROLE_KEY"),
     mpesa: {
       enabled: (process.env.MPESA_ENABLED ?? "false").toLowerCase() === "true",
       environment: (process.env.MPESA_ENVIRONMENT ?? "sandbox").toLowerCase() === "production" ? "production" : "sandbox",
@@ -144,6 +172,12 @@ export interface ReadinessReport {
   items: ReadinessItem[];
   missingRequired: string[];
   missingRecommended: string[];
+  /**
+   * Set when NEXT_PUBLIC_SUPABASE_URL is present but malformed — the single most
+   * common reason a "configured" deployment still fails with PGRST125.
+   * The hint is a sentence to show the operator; it never contains a value.
+   */
+  supabaseUrlProblem: { problem: string; hint: string } | null;
 }
 
 export function getReadinessReport(): ReadinessReport {
@@ -213,10 +247,16 @@ export function getReadinessReport(): ReadinessReport {
     .filter((item) => item.level === "recommended" && !item.present)
     .map((item) => item.key);
 
+  const urlProblem = describeSupabaseUrlProblem(readPublic("NEXT_PUBLIC_SUPABASE_URL"));
+
   return {
-    ready: missingRequired.length === 0,
+    // A URL that cannot be reduced to an origin is as blocking as a missing one.
+    ready: missingRequired.length === 0 && urlProblem !== "not_a_url" && urlProblem !== "wrong_host",
     items,
     missingRequired,
     missingRecommended,
+    supabaseUrlProblem: urlProblem
+      ? { problem: urlProblem, hint: supabaseUrlHint(urlProblem) }
+      : null,
   };
 }

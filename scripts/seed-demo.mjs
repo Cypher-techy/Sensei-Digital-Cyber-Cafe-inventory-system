@@ -29,8 +29,19 @@ import { createClient } from "@supabase/supabase-js";
 const args = process.argv.slice(2);
 const force = args.includes("--force");
 
-const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+import {
+  describeSupabaseUrlProblem,
+  normalizeSupabaseUrl,
+  supabaseUrlHint,
+} from "../packages/shared/src/env/supabase-url.ts";
+
+// Same rule as the app: only the origin is used, so a pasted `…/rest/v1/` works, but a
+// dashboard link is rejected instead of being mistaken for an API base.
+const rawUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+const urlProblem = describeSupabaseUrlProblem(rawUrl);
+const url =
+  urlProblem === "not_a_url" || urlProblem === "wrong_host" ? undefined : normalizeSupabaseUrl(rawUrl);
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.replace(/\s+/g, "");
 
 const c = { reset: "\x1b[0m", dim: "\x1b[2m", red: "\x1b[31m", green: "\x1b[32m", yellow: "\x1b[33m", bold: "\x1b[1m" };
 const log = (msg) => console.log(`${c.dim}•${c.reset} ${msg}`);
@@ -39,7 +50,8 @@ const warn = (msg) => console.log(`${c.yellow}!${c.reset} ${msg}`);
 
 if (!url || !serviceKey) {
   console.error(
-    `${c.red}Missing configuration.${c.reset}\n` +
+    `${c.red}Missing or invalid configuration.${c.reset}\n` +
+      (rawUrl && !url ? `SUPABASE_URL is not usable. ${supabaseUrlHint(urlProblem ?? "not_a_url")}\n` : "") +
       "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (service role, never the anon key).\n" +
       "Example:\n  SUPABASE_URL=https://xyz.supabase.co SUPABASE_SERVICE_ROLE_KEY=... node scripts/seed-demo.mjs"
   );
