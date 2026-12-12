@@ -87,6 +87,14 @@ describe("supabaseUrlHint", () => {
       expect(hint).toContain("https://<ref>.supabase.co");
     }
   });
+
+  it("does not claim the value is broken when it is stripped anyway", () => {
+    // Regression: the hint and the /setup banner used to contradict each other —
+    // "it works" next to "every request fails".
+    const hint = supabaseUrlHint("has_path");
+    expect(hint).toContain("strips it");
+    expect(hint).not.toMatch(/every request fails/i);
+  });
 });
 
 describe("explainSupabaseError", () => {
