@@ -81,3 +81,110 @@ export function supabaseUrlHint(problem: SupabaseUrlProblem): string {
       return "This is not a valid URL. It should look like https://<ref>.supabase.co — copy it from Project Settings → API → Project URL.";
   }
 }
+
+/**
+ * Translates a Supabase/GoTrue error into something an operator can act on.
+ *
+ * Transport and configuration failures were previously shown verbatim, so the operator
+ * saw "Invalid path specified in request URL" (PGRST125) — correct, but it names the
+ * symptom rather than the cause. Raw provider text also leaks infrastructure detail
+ * into the UI.
+ *
+ * Anything unrecognised is returned unchanged: guessing would be worse than the truth.
+ */
+export type TransportErrorKey =
+  | "url_has_path"
+  | "url_wrong_host"
+  | "url_invalid"
+  | "network"
+  | "rate_limited"
+  | "provider";
+
+export interface TransportErrorExplanation {
+  key: TransportErrorKey;
+  /** Sentence(s) to show the person at the counter. Never contains configuration values. */
+  message: string;
+  /** True when no retry can succeed until the deployment configuration is fixed. */
+  configuration: boolean;
+}
+
+/** GoTrue/PGRST125 signatures plus the fetch failure supabase-js raises on a bad host. */
+export function explainSupabaseError(
+  error: { message?: string; code?: string; status?: number } | string | null | undefined
+): TransportErrorExplanation | null {
+  const message = typeof error === "string" ? error : (error?.message ?? "");
+  const code = typeof error === "string" ? undefined : error?.code;
+  const status = typeof error === "string" ? undefined : error?.status;
+
+  // Nothing to go on: no message, no code, no status.
+  if (message.length === 0 && !code && status === undefined) return null;
+
+  // PGRST125 / "Invalid path specified in request URL": the base URL has a path on it.
+  if (/invalid path specified in request url/i.test(message) || code === "PGRST125") {
+    return {
+      key: "url_has_path",
+      configuration: true,
+      message:
+        "This deployment's Supabase address is wrong, so no request can succeed. "
+        + "NEXT_PUBLIC_SUPABASE_URL must be the project URL (https://<ref>.supabase.co), "
+        + "not the /rest/v1/ Data API address. Fix it in the host's environment settings and redeploy.",
+    };
+  }
+
+  // supabase-js raises this when the host does not exist or is not a Supabase project.
+  if (/failed to fetch|networkerror|enotfound|getaddrinfo|econnrefused|fetch failed/i.test(message)) {
+    return {
+      key: "network",
+      configuration: true,
+      message:
+        "The app could not reach Supabase. NEXT_PUBLIC_SUPABASE_URL may point at the wrong "
+        + "project, or the device is offline. Check the variable and the connection, then try again.",
+    };
+  }
+
+  if (/invalid url|failed to parse url/i.test(message)) {
+    return {
+      key: "url_invalid",
+      configuration: true,
+      message:
+        "NEXT_PUBLIC_SUPABASE_URL is not a valid URL. It should look like "
+        + "https://<ref>.supabase.co (Project Settings → API → Project URL).",
+    };
+  }
+
+  if (status === 429 || /too many requests|rate limit/i.test(message)) {
+    return {
+      key: "rate_limited",
+      configuration: false,
+      message: "Too many attempts. Wait a minute, then try again.",
+    };
+  }
+
+  if (/project not found|no such project|invalid api key|invalid apikey/i.test(message)) {
+    return {
+      key: "provider",
+      configuration: true,
+      message:
+        "Supabase rejected this deployment's credentials. Check NEXT_PUBLIC_SUPABASE_URL and "
+        + "NEXT_PUBLIC_SUPABASE_ANON_KEY against Project Settings → API.",
+    };
+  }
+
+  return null;
+}
+
+/** Convenience wrapper: the explanation when one exists, otherwise the original text. */
+export function friendlyAuthError(
+  error: { message?: string; code?: string; status?: number } | string | null | undefined
+): string {
+  const explanation = explainSupabaseError(error);
+  if (explanation) return explanation.message;
+  return typeof error === "string" ? error : (error?.message ?? "Something went wrong. Please try again.");
+}
+
+/** True when the failure is deployment configuration, not the person typing. */
+export function isConfigurationError(
+  error: { message?: string; code?: string; status?: number } | string | null | undefined
+): boolean {
+  return explainSupabaseError(error)?.configuration ?? false;
+}

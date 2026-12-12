@@ -10,7 +10,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { passwordSchema, signInSchema, signUpSchema } from "@sensei/shared";
+import { friendlyAuthError, isConfigurationError, passwordSchema, signInSchema, signUpSchema } from "@sensei/shared";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getServerEnv, tryGetServerEnv } from "@/lib/env";
 
@@ -50,11 +50,17 @@ export async function signInAction(_prev: AuthActionState, formData: FormData): 
   });
 
   if (error) {
+    // A broken deployment or an unreachable project is not a wrong password. Say which
+    // it is, in words the owner can act on, instead of echoing provider text.
+    if (isConfigurationError(error)) {
+      return { ok: false, message: friendlyAuthError(error) };
+    }
+
     const message = /invalid login credentials/i.test(error.message)
       ? "That email and password combination is not correct."
       : /email not confirmed/i.test(error.message)
         ? "This email address has not been confirmed yet."
-        : error.message;
+        : friendlyAuthError(error);
     return { ok: false, message };
   }
 
@@ -102,22 +108,42 @@ export async function signUpAction(_prev: AuthActionState, formData: FormData): 
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.full_name,
-        phone: parsed.data.phone ?? undefined,
+
+  let error: { message: string; code?: string; status?: number } | null = null;
+  try {
+    const result = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: {
+        data: {
+          full_name: parsed.data.full_name,
+          phone: parsed.data.phone ?? undefined,
+        },
+        emailRedirectTo: `${getServerEnv().appUrl ?? ""}/login`,
       },
-      emailRedirectTo: `${getServerEnv().appUrl ?? ""}/login`,
-    },
-  });
+    });
+    error = result.error;
+  } catch (thrown) {
+    // supabase-js throws rather than returning for transport failures. A registration
+    // must never end in a stack trace or a raw provider string on the form.
+    error = {
+      message: thrown instanceof Error ? thrown.message : String(thrown),
+    };
+  }
 
   if (error) {
-    const message = /already registered|already exists/i.test(error.message)
+    if (isConfigurationError(error)) {
+      return {
+        ok: false,
+        message: `${friendlyAuthError(error)} Nobody can create an account until this is fixed.`,
+      };
+    }
+
+    const message = /already registered|already exists|user already/i.test(error.message)
       ? "An account with this email already exists. Try signing in instead."
-      : error.message;
+      : /rate limit|too many/i.test(error.message)
+        ? "Too many sign-up attempts. Wait a minute, then try again."
+        : friendlyAuthError(error);
     return { ok: false, message };
   }
 
@@ -142,9 +168,16 @@ export async function forgotPasswordAction(_prev: AuthActionState, formData: For
   const supabase = await createServerSupabaseClient();
   const env = getServerEnv();
 
-  await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${env.appUrl ?? ""}/reset-password`,
-  });
+  try {
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${env.appUrl ?? ""}/reset-password`,
+    });
+  } catch (thrown) {
+    const failure = { message: thrown instanceof Error ? thrown.message : String(thrown) };
+    if (isConfigurationError(failure)) return { ok: false, message: friendlyAuthError(failure) };
+    // Never confirm whether an address exists; log the real reason server-side.
+    console.error("[auth] password reset failed", failure.message);
+  }
 
   // Always the same message: never reveal whether an address is registered.
   return {

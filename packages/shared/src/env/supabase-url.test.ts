@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   describeSupabaseUrlProblem,
+  friendlyAuthError,
+  isConfigurationError,
   normalizeSupabaseUrl,
   supabaseUrlHint,
 } from "./supabase-url";
@@ -84,5 +86,31 @@ describe("supabaseUrlHint", () => {
       const hint = supabaseUrlHint(problem);
       expect(hint).toContain("https://<ref>.supabase.co");
     }
+  });
+});
+
+describe("explainSupabaseError", () => {
+  it("turns PGRST125 into the variable that has to change", () => {
+    const text = friendlyAuthError("Invalid path specified in request URL");
+    expect(text).toContain("NEXT_PUBLIC_SUPABASE_URL");
+    expect(text).toContain("/rest/v1/");
+    expect(isConfigurationError("Invalid path specified in request URL")).toBe(true);
+  });
+
+  it("recognises the code alone, without the message", () => {
+    expect(friendlyAuthError({ code: "PGRST125" })).toContain("NEXT_PUBLIC_SUPABASE_URL");
+  });
+
+  it("explains an unreachable host", () => {
+    expect(friendlyAuthError("TypeError: Failed to fetch")).toContain("could not reach Supabase");
+  });
+
+  it("explains rate limiting without blaming configuration", () => {
+    expect(friendlyAuthError({ status: 429 })).toContain("Too many attempts");
+    expect(isConfigurationError({ status: 429 })).toBe(false);
+  });
+
+  it("passes unknown errors through unchanged rather than guessing", () => {
+    expect(friendlyAuthError({ message: "Email not confirmed" })).toBe("Email not confirmed");
   });
 });

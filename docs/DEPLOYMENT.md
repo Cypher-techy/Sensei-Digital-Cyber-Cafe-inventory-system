@@ -69,6 +69,16 @@ path no longer breaks anything, and `/setup` shows a correction notice. Still fi
 variable: paste *Project Settings → API → Project URL*. A pasted *dashboard* link
 (`supabase.com/dashboard/…`) cannot be rescued and is reported as blocking instead.
 
+Sign-in, sign-up and password reset translate this (and a few other transport failures)
+into a sentence naming the variable to fix, instead of showing the provider's message —
+`lib/auth/actions.ts` uses `friendlyAuthError` from `@sensei/shared`. Unknown errors are
+passed through unchanged rather than guessed at.
+
+**Changing an environment variable does nothing until you redeploy.** A deployment keeps
+the values it was built with. If `/setup` still reports the problem after a fix, the
+running build predates it — redeploy, and check the variable is scoped to the
+environment serving the domain (Production vs Preview).
+
 
 ## 3. Deploy the web app
 
