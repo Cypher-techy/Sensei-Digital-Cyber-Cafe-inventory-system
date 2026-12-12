@@ -25,12 +25,12 @@ export function RegisterForm() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="outline" className="flex-1">
+          <Button asChild className="flex-1">
             <Link href="/login">Go to sign in</Link>
           </Button>
-          <Button asChild className="flex-1">
-            <Link href="/dashboard">Open the app</Link>
-          </Button>
+          {/* No "open the app" shortcut: until the address is confirmed there is no
+              session to open it with, and offering one is how people concluded the
+              system was broken. */}
         </div>
       </div>
     );
