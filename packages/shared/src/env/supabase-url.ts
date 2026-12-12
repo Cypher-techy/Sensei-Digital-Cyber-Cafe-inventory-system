@@ -74,7 +74,11 @@ export function describeSupabaseUrlProblem(value: string | undefined | null): Su
 export function supabaseUrlHint(problem: SupabaseUrlProblem): string {
   switch (problem) {
     case "has_path":
-      return "This value has a path (for example /rest/v1/). It works, because only the host is used, but paste the plain project URL: https://<ref>.supabase.co";
+      return (
+        "This value carries a path (for example /rest/v1/). This build strips it and uses only "
+        + "the host, so requests work — but paste the plain project URL, https://<ref>.supabase.co, "
+        + "so older builds and other tools in the ecosystem are not broken by it."
+      );
     case "wrong_host":
       return "This looks like the Supabase dashboard link. Use the API project URL instead: https://<ref>.supabase.co (Project Settings → API → Project URL).";
     default:

@@ -54,10 +54,11 @@ export default function SetupPage() {
               {report.supabaseUrlProblem.hint}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              A path in that value makes every request fail with{" "}
+              That path is the usual cause of{" "}
               <code className="rounded bg-muted px-1">Invalid path specified in request URL</code>{" "}
-              (PGRST125). Only the host is used, so the app keeps working — but fix it in your
-              environment settings and redeploy.
+              (PGRST125), which appears when a build does not strip it. Fix it in your host&apos;s
+              environment settings, then redeploy — a changed variable does not reach a build that
+              already exists.
             </p>
           </div>
         </div>
