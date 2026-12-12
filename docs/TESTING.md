@@ -16,7 +16,7 @@ npm run build              # next build (server components, route table, bundle)
 ## What `npm run db:test` exercises
 
 The harness applies a Supabase-compatible bootstrap (auth/anon roles, `auth` schema
-shim) plus all 13 migrations and the seed, then drives real function calls as
+shim) plus all 14 migrations and the seed, then drives real function calls as
 different users.
 
 | Area | Scenarios |
@@ -28,13 +28,14 @@ different users.
 | Payments | Pending M-Pesa never becomes revenue; confirmation is idempotent; callback replay is deduped; timing-out STK leaves the payment pending |
 | Refunds | Partial refund restocks and posts; cannot exceed paid amount; cashier refused |
 | Services | Print charge = pages × copies at colour/BW rate; job history recorded |
+| Scheduled work | Expiring a stale sale releases its stock once, the daily summary queues once per day, and a missed run leaves work pending rather than lost |
 | Accounting | Sale posts revenue + COGS exactly once; trial balance zero-sum; unbalanced journal refused |
 | Expenses | Approval posts a balanced journal; cashier cannot read the ledger |
 | Notifications | Outbox rows exist only from real events, owner-only fan-out, duplicate processing harmless, per-user isolation, invalid token deactivated, quiet hours honoured |
 | Reporting | Daily summary counts completed sales only; dashboard metrics come from records |
 | Security | `security_audit_summary` all zeroes; employees see only their jobs; anonymous access denied; profile self-update cannot change role/status; owner cannot be suspended |
 
-Current result: **56 tests passing**.
+Current result: **59 tests passing**.
 
 ## Web verification
 

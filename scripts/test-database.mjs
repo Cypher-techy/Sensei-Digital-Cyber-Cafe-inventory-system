@@ -964,6 +964,92 @@ await test("quiet hours preferences are stored and honoured", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Scheduled work
+// ---------------------------------------------------------------------------
+// The daily cron job is the only schedule a free hosting plan allows, so the two
+// things it is responsible for are asserted here: releasing stock held by an
+// abandoned M-Pesa prompt, and queueing exactly one summary per day.
+console.log(`\n${c.bold}Scheduled work${c.reset}`);
+
+await test("expiring a stale pending sale releases its reserved stock", async () => {
+  await asUser(USERS.cashier);
+  const before = await sql(`select reserved_quantity from public.products where id = $1`, [productId]);
+  const reservedBefore = Number(before.rows[0].reserved_quantity);
+
+  const payload = {
+    items: [{ kind: "product", product_id: productId, quantity: 2 }],
+    payments: [{ method: "mpesa", amount: 1100, phone: "+254712345678" }],
+  };
+  const { rows } = await sql(`select public.checkout_sale($1::jsonb, 'pos-expiry-1') as result`, [
+    JSON.stringify(payload),
+  ]);
+  const saleId = rows[0].result.sale_id;
+  await asService();
+
+  const held = await sql(`select reserved_quantity from public.products where id = $1`, [productId]);
+  assertEqual(Number(held.rows[0].reserved_quantity), reservedBefore + 2, "stock reserved while pending");
+
+  // Nothing is expired yet: the sale is still inside its window.
+  const early = await sql(`select public.expire_stale_sales() as n`);
+  assertEqual(Number(early.rows[0].n), 0, "fresh pending sales are left alone");
+  const stillPending = await sql(`select status from public.sales where id = $1`, [saleId]);
+  assertEqual(stillPending.rows[0].status, "pending_payment", "sale not cancelled early");
+
+  // Age the sale past its expiry, as the daily sweep would find it hours later.
+  await sql(`update public.sales set expires_at = now() - interval '1 minute' where id = $1`, [saleId]);
+  const expired = await sql(`select public.expire_stale_sales() as n`);
+  assertEqual(Number(expired.rows[0].n), 1, "the stale sale is expired");
+
+  const after = await sql(`select status from public.sales where id = $1`, [saleId]);
+  assertEqual(after.rows[0].status, "cancelled", "expired sale is cancelled");
+
+  const payment = await sql(`select status from public.payments where sale_id = $1`, [saleId]);
+  assertEqual(payment.rows[0].status, "cancelled", "pending payment cancelled");
+
+  const stock = await sql(`select reserved_quantity from public.products where id = $1`, [productId]);
+  assertEqual(Number(stock.rows[0].reserved_quantity), reservedBefore, "reservation released");
+
+  // Idempotent: a second daily run (or a retried one) must not count it again.
+  const again = await sql(`select public.expire_stale_sales() as n`);
+  assertEqual(Number(again.rows[0].n), 0, "sweep is idempotent");
+});
+
+await test("daily summary is queued once per day", async () => {
+  await asService();
+  const first = await sql(`select public.enqueue_daily_summary() as id`);
+  assert(first.rows[0].id, "summary event created");
+
+  // A retried cron run, or a manual trigger, must not send a second digest.
+  const second = await sql(`select public.enqueue_daily_summary() as id`);
+  assertEqual(second.rows[0].id, null, "duplicate summary rejected by dedupe key");
+
+  const events = await sql(
+    `select count(*)::int as n from public.notification_events where category = 'end_of_day'`
+  );
+  assertEqual(events.rows[0].n, 1, "exactly one end-of-day event");
+});
+
+await test("a missed cron run leaves events pending, not lost", async () => {
+  await asService();
+  const pending = await sql(
+    `select count(*)::int as n from public.notification_events
+     where status in ('pending', 'failed') and scheduled_for <= now()`
+  );
+  // Whatever is queued stays in the outbox until the worker runs; nothing is dropped
+  // because the scheduler only fires once a day.
+  assert(pending.rows[0].n >= 1, "outbox retains work between runs");
+
+  const drained = await sql(`select public.process_pending_notifications(100) as r`);
+  assert(drained.rows[0].r.processed >= 1, "worker drains the backlog");
+
+  const left = await sql(
+    `select count(*)::int as n from public.notification_events
+     where status in ('pending', 'failed') and scheduled_for <= now()`
+  );
+  assertEqual(left.rows[0].n, 0, "backlog fully drained");
+});
+
+// ---------------------------------------------------------------------------
 // Reporting
 // ---------------------------------------------------------------------------
 console.log(`\n${c.bold}Reporting${c.reset}`);

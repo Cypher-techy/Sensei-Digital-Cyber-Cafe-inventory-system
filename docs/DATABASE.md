@@ -23,6 +23,7 @@ Apply **in this exact order** (`npm run db:validate` checks it):
 | 11 | `202611280011_rls_completion.sql` | Role functions and row level security for every table |
 | 12 | `202611280012_notification_functions.sql` | Recipients, quiet hours, delivery logging, worker functions |
 | 13 | `202611280013_reporting_views.sql` | Reporting and dashboard functions |
+| 14 | `202611280014_payment_reference_relaxation.sql` | Payments that received no money may close without a provider reference |
 
 `supabase/seed.sql` then inserts reference data: units, product categories, the cyber
 service catalogue (printing, typing, scanning, laminating, binding, browsing, etc.),

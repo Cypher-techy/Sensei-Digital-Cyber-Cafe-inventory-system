@@ -18,6 +18,8 @@ import { apiSuccess, handleApiError, readJson } from "@/lib/api/responses";
 import { clientKey, enforceRateLimit, RateLimitError } from "@/lib/api/rate-limit";
 import { rpc } from "@/lib/supabase/server";
 import { initiateStkForPayment } from "@/lib/payments/initiate";
+import { dispatchNotifications } from "@/lib/notifications/dispatch";
+import { sweepExpiredSales } from "@/lib/maintenance";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,6 +27,10 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   try {
     const { userId, role, supabase } = await requireSession(["owner", "admin", "manager", "cashier"]);
+
+    // Give back stock held by abandoned M-Pesa prompts before pricing this sale.
+    // Cheap no-op outside its interval, and it never fails the checkout.
+    await sweepExpiredSales("checkout");
 
     enforceRateLimit(clientKey(request, "checkout", userId), 30, 60_000);
 
@@ -98,9 +104,15 @@ export async function POST(request: Request) {
       }
     }
 
+    // Deliver the owner's alert now. Waiting for a scheduler would make an
+    // "immediate" notification arrive minutes — or on a free tier, a day — later.
+    // Failures are logged inside dispatchNotifications and never affect the sale.
+    const notifications = await dispatchNotifications("sale.checkout");
+
     return apiSuccess({
       sale: result,
       mpesa: mpesaResults,
+      notifications: { delivered: notifications.summary?.push_sent ?? 0 },
     });
   } catch (error) {
     if (error instanceof RateLimitError) {
