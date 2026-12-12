@@ -15,6 +15,7 @@
  */
 import { NextResponse } from "next/server";
 import { createServiceRoleClient, rpc } from "@/lib/supabase/server";
+import { dispatchNotifications } from "@/lib/notifications/dispatch";
 import { getServerEnv } from "@/lib/env";
 import { extractCallbackCore } from "@/lib/payments/daraja";
 
@@ -91,6 +92,11 @@ export async function POST(request: Request) {
       duplicate: result?.duplicate ?? false,
       matched: result?.matched ?? true,
     });
+
+    // A confirmed M-Pesa payment is the alert the owner cares about most: send it
+    // before acknowledging, so the phone lights up when the money lands. A duplicate
+    // callback produces no new event, so this is cheap on retries.
+    await dispatchNotifications("payment.callback");
 
     // Always acknowledge: a non-200 causes Safaricom to retry the same callback.
     return ack(0, "Accepted");

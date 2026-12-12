@@ -66,12 +66,40 @@ vercel --prod
 ```
 
 Or import the repo in the Vercel dashboard. `vercel.json` builds the workspace app
-(`npm run build --workspace @sensei/web`) and schedules:
+with `npm ci` (the root lockfile must stay in sync — run `npm install` after adding a
+dependency) and schedules one job:
 
-* `/api/cron/maintenance` — every 5 min (expire stale held sales, drain outbox)
-* `/api/cron/notifications` — every 2 min (push fan-out and retries)
+* `/api/cron/maintenance` — once a day at 15:05 UTC (18:05 in Nairobi, after close):
+  expires stale held sales, drains the notification outbox, queues the owner's daily
+  summary.
 
-Vercel calls these with `Authorization: Bearer $CRON_SECRET`, which the routes accept.
+Vercel calls this with `Authorization: Bearer $CRON_SECRET`, which the route accepts.
+The Vercel **Hobby** plan only allows daily cron expressions, which is why the
+schedule is daily: nothing important depends on cron running often.
+
+Every cron expression must run at most once a day, or the deployment fails with
+*"Hobby accounts are limited to daily cron jobs"*. Keep it that way: the app is built
+so that a daily schedule is enough.
+
+**Alerts do not wait for cron.** Sales, M-Pesa confirmations, cancellations and refunds
+deliver their push notifications inline, inside the request that caused them (see
+`apps/web/src/lib/notifications/dispatch.ts`). The daily job is a safety net for
+retries, the daily summary and quiet-hour releases; a missed run loses nothing, because
+the outbox keeps the work and the next dispatching request picks it up.
+
+**Stock is not stuck waiting for cron.** Abandoned M-Pesa prompts reserve stock for 30
+minutes. Checkout and the sales list run `expire_stale_sales()` opportunistically
+(at most once every 10 minutes per instance, see `apps/web/src/lib/maintenance.ts`), so
+the reservation is released during trading, not the next morning.
+
+To retry sooner — for example right after fixing a push token — call the job by hand:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/cron/maintenance
+```
+
+A paid plan, or an external pinger such as cron-job.org calling that URL every few
+minutes, gives a finer retry cadence. It is optional.
 
 After the first deploy, open `https://<domain>/setup` — it lists any variable still
 missing and links back here.

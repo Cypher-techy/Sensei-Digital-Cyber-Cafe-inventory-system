@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { apiSuccess, handleApiError, paginated, parsePagination } from "@/lib/api/responses";
+import { sweepExpiredSales } from "@/lib/maintenance";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,6 +21,11 @@ const querySchema = z.object({
 export async function GET(request: Request) {
   try {
     const { supabase } = await requireSession(["owner", "admin", "manager", "cashier", "employee"]);
+
+    // Anyone opening the sales list is a good moment to free stock held by expired
+    // M-Pesa prompts. No-ops within its interval and never throws.
+    await sweepExpiredSales("sales-list");
+
     const url = new URL(request.url);
     const query = querySchema.parse({
       status: url.searchParams.get("status") ?? undefined,

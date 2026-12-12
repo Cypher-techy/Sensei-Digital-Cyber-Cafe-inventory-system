@@ -119,7 +119,7 @@ Every response uses one envelope.
 | --- | --- | --- |
 | GET | `/verify/{code}` | Public receipt verification (no personal data) |
 | GET | `/api/cron/notifications` | Outbox worker (CRON_SECRET or owner) |
-| GET | `/api/cron/maintenance` | Expire stale held sales, drain outbox |
+| GET | `/api/cron/maintenance` | Expire stale held sales, drain outbox, queue the daily summary |
 
 Rate limits (in-process): sign-in 5/min/IP, refresh 30/min/IP, callback 120/min/IP,
 public verify 60/min/IP.

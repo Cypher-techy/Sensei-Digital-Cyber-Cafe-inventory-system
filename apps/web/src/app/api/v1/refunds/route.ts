@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth/session";
 import { apiSuccess, handleApiError, readJson } from "@/lib/api/responses";
 import { clientKey, enforceRateLimit } from "@/lib/api/rate-limit";
 import { rpc } from "@/lib/supabase/server";
+import { dispatchNotifications } from "@/lib/notifications/dispatch";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
       p_items: input.items,
       p_restock: input.restock,
     });
+
+    // Money left the till: alert the owner now rather than at the next cron tick.
+    await dispatchNotifications("refund.processed");
 
     return apiSuccess({ refund });
   } catch (error) {

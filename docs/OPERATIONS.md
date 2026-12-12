@@ -92,6 +92,33 @@ cash sales, cancelled sales, refunds, stock-outs, low stock, pending expenses, d
 summary, and security events (role change, account suspension). Each category can be
 muted, and quiet hours silence non-critical alerts overnight.
 
+Alerts are sent at the moment the event happens, so they do not depend on a scheduler.
+One daily job (18:05 Nairobi time) retries anything that failed, sends the daily
+summary, and drains the outbox. Because the schedule is daily, two things happen on
+request instead:
+
+* **Expired sales release their stock during the day.** An abandoned M-Pesa prompt
+  holds stock for 30 minutes; checkout and the sales list then release it (at most
+  once every 10 minutes), instead of waiting for the nightly sweep.
+* **Failed pushes retry on the next sale.** The next checkout, payment confirmation,
+  cancellation or refund drains whatever is pending.
+
+To force a full run — say after fixing a push token, or before closing the shop:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/cron/maintenance
+```
+
+Add `?summary=false` to skip queueing the day's summary. Running it twice is safe: the
+summary is deduplicated per day and the expiry sweep skips sales it already cancelled.
+
+### Holding cash overnight
+
+Never leave a sale `pending_payment` at closing time. Expiry now releases the stock
+during trading, but a late M-Pesa confirmation for an expired sale is no longer
+expected by anyone watching the till — reconcile it from **Payments → Reconciliation**
+rather than assuming it failed.
+
 ## Staff changes
 
 * New staff: owner → **Users → Invite**, then set their role. They start as
