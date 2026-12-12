@@ -136,6 +136,51 @@ exist` is this step being missed.
 
 Pick whichever suits you. Both apply the same SQL.
 
+### From Windows Command Prompt (the shortest path)
+
+Prerequisite, once: the PostgreSQL **client** (not the server).
+
+```bat
+winget install -e --id PostgreSQL.PostgreSQL
+```
+
+Open a **new** Command Prompt so `PATH` refreshes, then from the repository root:
+
+```bat
+scripts\windows\setup-database.cmd
+```
+
+It asks for the host, port, user and password, applies `supabase/schema.sql`, and then
+promotes your first account to owner. Both steps are idempotent, so re-running it is
+safe.
+
+Copy the values from Supabase → Project Settings → **Database** → *Connection pooling*:
+
+| Prompt | What to paste |
+| --- | --- |
+| Host | `aws-0-<region>.pooler.supabase.com` |
+| Port | `6543` |
+| User | `postgres.<project-ref>` — the ref is required |
+| Password | your database password |
+
+Use the **pooler** host, not `db.<ref>.supabase.co`: the direct host is IPv6-only and is
+often unreachable from a home connection, which looks like a wrong password.
+
+To skip every prompt, set the connection first (use the URI from the dashboard, which
+already contains the password):
+
+```bat
+set DATABASE_URL=postgresql://postgres.REF:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres
+scripts\windows\setup-database.cmd
+```
+
+The whole schema is applied in **one transaction** with `ON_ERROR_STOP`: if any statement
+fails, nothing is left behind, and you can fix the connection and run it again. The
+password is never written to disk.
+
+Running it before registering an account is fine — the owner step says so and exits; run
+the script again after you register.
+
 ### From the browser (no CLI, no database password)
 
 1. Supabase dashboard → **SQL Editor** → **New query**.

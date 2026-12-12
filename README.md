@@ -82,6 +82,8 @@ Full setup, including Supabase, Daraja and Play Store steps:
 | `npm run db:validate` | 15 migrations + 2 SQL contract suites pass |
 | `npm run db:bundle` | Regenerates `supabase/schema.sql` (one-file browser setup) |
 | `npm run test:bundle` | Proves that bundle sets up a bare Supabase project |
+| `scripts\windows\setup-database.cmd` | Applies the schema from a Windows Command Prompt |
+| `npm run test:windows` | Lints those batch files (comments, escaping, CRLF, labels) |
 | `npm run db:test` | **61 scenarios pass** |
 | `npm run test:unit` | **23 cases pass** |
 | `npx expo export --platform android` | Android bundle builds (~5.8 MB Hermes) |

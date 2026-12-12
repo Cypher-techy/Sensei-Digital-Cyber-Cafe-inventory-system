@@ -18,7 +18,7 @@
     "build": "npm run build --workspace @sensei/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test:unit && npm run test:db && npm run test:bundle",
+    "test": "npm run test:unit && npm run test:db && npm run test:bundle && npm run test:windows",
     "test:unit": "vitest run --config vitest.config.ts",
     "test:db": "node scripts/validate-migrations.mjs",
     "db:validate": "node scripts/validate-migrations.mjs",
@@ -26,7 +26,8 @@
     "seed:demo": "node scripts/seed-demo.mjs",
     "db:bundle": "node scripts/build-schema-bundle.mjs",
     "db:test:bundle": "node scripts/test-schema-bundle.mjs",
-    "test:bundle": "node scripts/test-schema-bundle.mjs"
+    "test:bundle": "node scripts/test-schema-bundle.mjs",
+    "test:windows": "node scripts/test-windows-scripts.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
