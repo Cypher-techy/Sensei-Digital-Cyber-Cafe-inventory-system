@@ -24,6 +24,7 @@ Apply **in this exact order** (`npm run db:validate` checks it):
 | 12 | `202611280012_notification_functions.sql` | Recipients, quiet hours, delivery logging, worker functions |
 | 13 | `202611280013_reporting_views.sql` | Reporting and dashboard functions |
 | 14 | `202611280014_payment_reference_relaxation.sql` | Payments that received no money may close without a provider reference |
+| 15 | `202611280015_profile_backfill.sql` | Backfills missing profiles from `auth.users`; `bootstrap_owner` repairs instead of refusing |
 
 `supabase/seed.sql` then inserts reference data: units, product categories, the cyber
 service catalogue (printing, typing, scanning, laminating, binding, browsing, etc.),

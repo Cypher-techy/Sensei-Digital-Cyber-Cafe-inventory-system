@@ -53,11 +53,22 @@ export async function POST(request: Request) {
       return apiError(401, "unauthenticated", message);
     }
 
-    const { data: profile } = await client
+    const { data: profile, error: profileError } = await client
       .from("profiles")
       .select("id, full_name, email, phone, role, status, must_change_password")
       .eq("id", data.user.id)
       .maybeSingle();
+
+    // A failed read is a deployment problem, not an account problem. Saying "your
+    // account was deactivated" here sent people to the owner over a missing schema.
+    if (profileError) {
+      console.error("[auth] profile read failed", { code: profileError.code, message: profileError.message });
+      return apiError(
+        503,
+        "database_not_ready",
+        "Signed in, but the application database could not be read. The migrations may not have been applied yet."
+      );
+    }
 
     if (!profile) {
       return apiError(403, "forbidden", "This account has no staff profile. Ask the owner to create one.");

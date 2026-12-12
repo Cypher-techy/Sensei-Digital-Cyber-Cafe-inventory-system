@@ -8,7 +8,7 @@ packages/
   shared/     Domain types, Zod schemas, enums, formatting, permission catalogue
   api-client/ Typed fetch client used by web (client components) and Android
 supabase/
-  migrations/ 14 ordered SQL migrations (schema, functions, RLS, views)
+  migrations/ 15 ordered SQL migrations (schema, functions, RLS, views)
   seed.sql    Reference data: units, categories, services, accounts, settings
 scripts/      Migration validator, PGlite database harness, demo seeder
 docs/         This documentation set
