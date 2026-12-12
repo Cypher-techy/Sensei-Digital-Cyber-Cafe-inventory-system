@@ -49,6 +49,19 @@ function translateDatabaseError(error: Error): { status: number; code: string; m
   const message = error.message ?? "";
   const code = (error as Error & { code?: string }).code ?? "";
 
+  // Deployment unfinished, not the caller's fault: PostgREST cannot find the schema
+  // cache entry for a table (PGRST205) or Postgres says the relation does not exist
+  // (42P01). The old fallthrough answered 500 "Something went wrong", which looked like
+  // a bug in the app rather than "run the migrations".
+  if (code === "PGRST205" || code === "42P01" || code === "PGRST106") {
+    return {
+      status: 503,
+      code: "database_not_ready",
+      message:
+        "Signed in, but the application database could not be read. The migrations may not have been applied to this project yet.",
+    };
+  }
+
   if (/insufficient privilege|not permitted|only the .* may|cannot be performed/i.test(message)) {
     return { status: 403, code: "forbidden", message };
   }

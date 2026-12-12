@@ -119,6 +119,20 @@ during trading, but a late M-Pesa confirmation for an expired sale is no longer
 expected by anyone watching the till — reconcile it from **Payments → Reconciliation**
 rather than assuming it failed.
 
+## "The database is not ready" / "No staff profile yet"
+
+These two screens appear when someone can sign in but has no usable profile. They are
+**not** account suspensions, and the app now says so instead of showing "This account is
+deactivated".
+
+| Screen | Meaning | Fix |
+| --- | --- | --- |
+| *The database is not ready* (with a code such as `PGRST205` / `42P01`) | The profile table could not be read — the migrations were never applied to this project | Run `supabase db push`, then `supabase/seed.sql` |
+| *No staff profile yet* | Signed in, but no profile row exists — usually they registered before the migrations were applied, so the trigger never fired | Apply migrations; migration 15 backfills every `auth.users` row. For a fresh install, run `bootstrap_owner`, which now creates the profile instead of refusing |
+
+API clients get `503 database_not_ready` for the first case and `403 no_profile` for the
+second, so the Android app can tell them apart too.
+
 ## "This email address has not been confirmed yet"
 
 New accounts must confirm their email before signing in. That is a good default — it stops

@@ -964,6 +964,104 @@ await test("quiet hours preferences are stored and honoured", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Broken sign-ups
+// ---------------------------------------------------------------------------
+// Two states leave someone signed in with nothing to do: a profile row that was never
+// created (they registered before the migrations were applied) and an auth user whose
+// profile was deleted. Neither may be presented as "your account was deactivated", and
+// bootstrap_owner must be able to repair the first instead of refusing.
+console.log(`\n${c.bold}Broken sign-ups${c.reset}`);
+
+// Creates a signed-in auth user whose profile row is then removed, which is the state a
+// deployment leaves behind when someone registers before the migrations are applied (the
+// trigger did not exist yet) or when a profile is deleted. Deleting through the guard's
+// own privileged path is how the database models this; the trigger on auth.users cannot
+// be dropped from the API role.
+async function createAuthUserWithoutProfile(id, email, fullName) {
+  await asService();
+  await sql(
+    `insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3) on conflict (id) do nothing`,
+    [id, email, JSON.stringify({ full_name: fullName })]
+  );
+  await deleteProfileAsDba(id);
+  await asService();
+}
+
+/** Deletes a profile the way a privileged repair would, bypassing the guard deliberately. */
+async function deleteProfileAsDba(id) {
+  // Must run as the service role: as `authenticated` RLS silently deletes zero rows.
+  await asService();
+  await exec(`select set_config('sensei.privileged_operation', 'on', false)`);
+  await sql(`delete from public.profiles where id = $1`, [id]);
+  await exec(`select set_config('sensei.privileged_operation', 'off', false)`);
+}
+
+await test("the profile backfill creates rows for auth users that have none", async () => {
+  await asService();
+  const orphan = "77777777-7777-4777-8777-777777777777";
+  await createAuthUserWithoutProfile(orphan, "orphan@senseidigital.co.ke", "Orphan Before Migrations");
+
+  const before = await sql(`select count(*)::int as n from public.profiles where id = $1`, [orphan]);
+  assertEqual(before.rows[0].n, 0, "no profile to begin with");
+
+  // Re-apply the real migration file as the bootstrap role, the way `supabase db push`
+  // does. It is idempotent by design.
+  await exec(`reset role`);
+  await exec(readFileSync(join(root, "supabase/migrations/202611280015_profile_backfill.sql"), "utf8"));
+  await asService();
+
+  const repaired = await sql(`select full_name, role, status from public.profiles where id = $1`, [orphan]);
+  assertEqual(repaired.rows[0].role, "employee", "backfill grants no privilege");
+  assertEqual(repaired.rows[0].status, "active", "backfilled account is usable");
+  assertEqual(repaired.rows[0].full_name, "Orphan Before Migrations", "name comes from the auth metadata");
+});
+
+await test("bootstrap_owner rebuilds a missing profile instead of refusing", async () => {
+  await asService();
+  const stranger = "88888888-8888-4888-8888-888888888888";
+  await createAuthUserWithoutProfile(stranger, "first@senseidigital.co.ke", "First Owner");
+
+  // Make this look like a fresh install: no active owner, and the first person to sign
+  // up has no profile (they registered before the migrations were applied).
+  await deleteProfileAsDba(USERS.owner);
+  const noOwner = await sql(`select count(*)::int as n from public.profiles where role = 'owner' and status = 'active'`);
+  assertEqual(noOwner.rows[0].n, 0, "no active owner, as on a fresh install");
+  const ownerGone = await sql(`select count(*)::int as n from public.profiles where id = $1`, [USERS.owner]);
+  assertEqual(ownerGone.rows[0].n, 0, "the owner's profile really is gone");
+  const strangerGone = await sql(`select count(*)::int as n from public.profiles where id = $1`, [stranger]);
+  assertEqual(strangerGone.rows[0].n, 0, "the stranger has no profile");
+
+  // Previously: 'Profile not found' — a signed-in account that could do nothing, with no
+  // documented way to fix it.
+  const { rows } = await sql(`select (public.bootstrap_owner($1, null)).role as role`, [stranger]);
+  assertEqual(rows[0].role, "owner", "the missing profile is created and promoted");
+
+  const profile = await sql(`select full_name, status from public.profiles where id = $1`, [stranger]);
+  assertEqual(profile.rows[0].full_name, "First Owner", "name taken from the auth user");
+  assertEqual(profile.rows[0].status, "active", "repaired account is usable");
+
+  // Restore the deployment the rest of the suite expects. Remove the stranger first:
+  // while their profile exists, an active owner exists, and the original owner cannot be
+  // re-bootstrapped (which is the guard working correctly).
+  await deleteProfileAsDba(stranger);
+  await exec(`reset role`);
+  await exec(readFileSync(join(root, "supabase/migrations/202611280015_profile_backfill.sql"), "utf8"));
+  await asService();
+  await sql(`select public.bootstrap_owner($1, 'Sensei Owner')`, [USERS.owner]);
+
+  const restored = await sql(`select role, status from public.profiles where id = $1`, [USERS.owner]);
+  assertEqual(restored.rows[0].role, "owner", "suite owner restored");
+  assertEqual(restored.rows[0].status, "active", "suite owner active again");
+
+  // The single-owner guard still holds.
+  await assertThrows(
+    () => sql(`select public.bootstrap_owner($1, null)`, [USERS.admin]),
+    "already has an owner",
+    "second owner must be refused"
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Scheduled work
 // ---------------------------------------------------------------------------
 // The daily cron job is the only schedule a free hosting plan allows, so the two
